@@ -1,0 +1,74 @@
+From: isp <40058476+isprogrammer@users.noreply.github.com>
+Subject: [PATCH] drm: add JZ08C MIPI DBI panel support
+
+Add the JZ08C ST7735S compatible and its panel-specific RGB565 byte
+order and full-frame damage handling.
+
+---
+--- a/Documentation/devicetree/bindings/display/panel/panel-mipi-dbi-spi.yaml
++++ /tmp/clean1-kernel-proof-20261123/current/Documentation/devicetree/bindings/display/panel/panel-mipi-dbi-spi.yaml	2026-11-23 15:36:37.884860306 +0000
+@@ -75,6 +75,7 @@
+           - saef,sftc154b
+           - sainsmart18
+           - shineworld,lh133k
++          - sitronix,st7735s-jz08c-v51
+       - const: panel-mipi-dbi-spi
+ 
+   reg:
+--- a/drivers/gpu/drm/tiny/panel-mipi-dbi.c
++++ /tmp/clean1-kernel-proof-20261123/current/drivers/gpu/drm/tiny/panel-mipi-dbi.c	2026-11-23 15:36:57.795913865 +0000
+@@ -11,6 +11,7 @@
+ #include <linux/gpio/consumer.h>
+ #include <linux/module.h>
+ #include <linux/property.h>
++#include <linux/of.h>
+ #include <linux/regulator/consumer.h>
+ #include <linux/spi/spi.h>
+ 
+@@ -237,8 +238,13 @@
+ {
+ 	struct mipi_dbi_dev *dbidev = drm_to_mipi_dbi_dev(pipe->crtc.dev);
+ 	struct mipi_dbi *dbi = &dbidev->dbi;
++	bool jz08c = of_device_is_compatible(pipe->crtc.dev->dev->of_node,
++					    "sitronix,st7735s-jz08c-v51");
+ 	int ret, idx;
+ 
++	if (jz08c && dbidev->backlight)
++		backlight_disable(dbidev->backlight);
++
+ 	if (!drm_dev_enter(pipe->crtc.dev, &idx))
+ 		return;
+ 
+@@ -255,8 +261,19 @@
+ 	drm_dev_exit(idx);
+ }
+ 
++static int panel_mipi_dbi_check(struct drm_simple_display_pipe *pipe,
++				     struct drm_plane_state *plane_state,
++				     struct drm_crtc_state *crtc_state)
++{
++	plane_state->ignore_damage_clips =
++		of_device_is_compatible(pipe->crtc.dev->dev->of_node,
++					"sitronix,st7735s-jz08c-v51");
++	return 0;
++}
++
+ static const struct drm_simple_display_pipe_funcs panel_mipi_dbi_pipe_funcs = {
+ 	DRM_MIPI_DBI_SIMPLE_DISPLAY_PIPE_FUNCS(panel_mipi_dbi_enable),
++	.check = panel_mipi_dbi_check,
+ };
+ 
+ DEFINE_DRM_GEM_DMA_FOPS(panel_mipi_dbi_fops);
+@@ -364,6 +381,11 @@
+ 	if (ret)
+ 		return ret;
+ 
++	if (of_device_is_compatible(dev->of_node, "sitronix,st7735s-jz08c-v51")) {
++		dbi->write_memory_bpw = 8;
++		dbi->swap_bytes = true;
++	}
++
+ 	if (device_property_present(dev, "write-only"))
+ 		dbi->read_commands = NULL;
+ 
+*** End Patch
