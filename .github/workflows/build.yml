@@ -28,6 +28,7 @@ on:
           - jz02
           - jz0145
           - mifid
+          - jz08c-v51
 
 env:
   UPLOAD_FIRMWARE: true
