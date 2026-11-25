@@ -25,6 +25,7 @@
 #define BLIGHT_MAX "/sys/class/backlight/jz08c-lcd-backlight/max_brightness"
 #define CAPACITY "/sys/class/power_supply/pm8916-bms-vm/capacity"
 #define USB_ONLINE "/sys/class/power_supply/pm8916-lbc-chgr/online"
+#define LCDSTATUS_READY "/var/run/lcdstatus.ready"
 
 static uint16_t frame[W * H];
 static struct fb_fix_screeninfo fix;
@@ -168,48 +169,9 @@ static int write_frame(int fd)
 	return 0;
 }
 
-static int daemon_has_fb(void)
+static int daemon_ready(void)
 {
-	DIR *proc = opendir("/proc");
-	struct dirent *pe;
-	int found = 0;
-
-	if (!proc) return 0;
-	while ((pe = readdir(proc))) {
-		char path[256], comm[64];
-		DIR *fds;
-		struct dirent *fe;
-		FILE *f;
-
-		if (!pe->d_name[0]) continue;
-		for (const char *c = pe->d_name; *c; c++)
-			if (*c < '0' || *c > '9') goto next_pid;
-		snprintf(path, sizeof(path), "/proc/%s/comm", pe->d_name);
-		f = fopen(path, "r");
-		if (!f) goto next_pid;
-		if (!fgets(comm, sizeof(comm), f)) comm[0] = '\0';
-		fclose(f);
-		if (strcmp(comm, "lcdstatusd\n")) goto next_pid;
-		snprintf(path, sizeof(path), "/proc/%s/fd", pe->d_name);
-		fds = opendir(path);
-		if (!fds) goto next_pid;
-		while ((fe = readdir(fds))) {
-			char link[512];
-			ssize_t n;
-			if (fe->d_name[0] == '.') continue;
-			snprintf(path, sizeof(path), "/proc/%s/fd/%s", pe->d_name, fe->d_name);
-			n = readlink(path, link, sizeof(link) - 1);
-			if (n < 0) continue;
-			link[n] = '\0';
-			if (!strcmp(link, FBDEV)) { found = 1; break; }
-		}
-		closedir(fds);
-		if (found) break;
-	next_pid:
-		;
-	}
-	closedir(proc);
-	return found;
+	return access(LCDSTATUS_READY, F_OK) == 0;
 }
 
 /* Draw once, then keep fb0 open across the handoff or shutdown. */
@@ -235,7 +197,7 @@ static int draw_hold(const char *asset, int wait_for_daemon, unsigned int delay)
 	if (child == 0) {
 		setsid();
 		if (wait_for_daemon) {
-			while (waited < 120 && !daemon_has_fb()) {
+			while (waited < 120 && !daemon_ready()) {
 				sleep(1);
 				waited++;
 			}

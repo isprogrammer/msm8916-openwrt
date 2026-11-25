@@ -28,6 +28,7 @@
 #define MAX_LABEL 32
 #define DEFAULT_CONFIG "/etc/config/lcdstatus"
 #define POWEROFF_IMAGE "/usr/share/jz08c-offcharge/images/powering-off.rgb565"
+#define READY_MARKER "/var/run/lcdstatus.ready"
 
 struct lcd_line {
 	char label[MAX_LABEL];
@@ -590,6 +591,17 @@ static unsigned long long activity_marker(void)
 	return strtoull(buf, NULL, 10);
 }
 
+static void publish_ready(void)
+{
+	int fd = open(READY_MARKER, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+	if (fd < 0) {
+		perror("lcdstatusd: ready marker");
+		return;
+	}
+	close(fd);
+	fprintf(stderr, "lcdstatusd: first framebuffer frame written; ready marker published\n");
+}
+
 static int run(const char *fbpath, int test_mode, int initial_shutdown_mode)
 {
 	struct settings s;
@@ -597,6 +609,7 @@ static int run(const char *fbpath, int test_mode, int initial_shutdown_mode)
 	struct fb_var_screeninfo v;
 	struct fb_fix_screeninfo f;
 	int fd = -1, w, h, stride, scale, result = 0, auto_off_active = 0;
+	int ready_published = 0;
 	unsigned long long last_activity, last_marker;
 	size_t bytes;
 	uint8_t *frame;
@@ -665,6 +678,10 @@ static int run(const char *fbpath, int test_mode, int initial_shutdown_mode)
 			}
 			render(frame, w, h, stride, &s);
 			if (write_frame(fd, frame, bytes) < 0) { perror("lcdstatusd: framebuffer write"); result = 1; break; }
+			if (!ready_published) {
+				publish_ready();
+				ready_published = 1;
+			}
 			marker = activity_marker(); now = uptime_ms();
 			if (marker > last_marker) {
 				last_marker = marker; last_activity = now; auto_off_active = 0;
