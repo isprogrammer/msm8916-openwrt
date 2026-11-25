@@ -13,7 +13,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
-#include <sys/mman.h>
 #include <sys/reboot.h>
 #include <unistd.h>
 
@@ -28,8 +27,6 @@
 #define USB_ONLINE "/sys/class/power_supply/pm8916-lbc-chgr/online"
 
 static uint16_t frame[W * H];
-static uint16_t *fbmem;
-static size_t fbsize;
 static struct fb_fix_screeninfo fix;
 static struct fb_var_screeninfo var;
 
@@ -96,18 +93,10 @@ static int fb_open(void)
 	    var.green.offset != 5 || var.blue.offset != 0) {
 		close(fd); errno = EINVAL; return -1;
 	}
-	fbsize = fix.smem_len;
-	if (fbsize < (size_t)fix.line_length * H) { close(fd); errno = EINVAL; return -1; }
-	fbmem = mmap(NULL, fbsize, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-	if (fbmem == MAP_FAILED) { fbmem = NULL; close(fd); return -1; }
+	if (fix.smem_len < (size_t)fix.line_length * H) {
+		close(fd); errno = EINVAL; return -1;
+	}
 	return fd;
-}
-
-static void flush(void)
-{
-	int y;
-	for (y = 0; y < H; y++)
-		memcpy((char *)fbmem + y * fix.line_length, (char *)frame + y * W * 2, W * 2);
 }
 
 static void bl(int on)
@@ -231,17 +220,17 @@ static int draw_hold(const char *asset, int wait_for_daemon, unsigned int delay)
 	unsigned int waited = 0;
 
 	if (fd < 0) return 1;
-	if (load(asset)) { munmap(fbmem, fbsize); close(fd); return 1; }
+	if (load(asset)) { close(fd); return 1; }
 	bl(1);
 	if (write_frame(fd)) {
 		perror("write framebuffer");
-		munmap(fbmem, fbsize); close(fd); return 1;
+		close(fd); return 1;
 	}
 	child = fork();
 	if (child < 0) {
 		perror("fork framebuffer holder");
 		if (delay) sleep(delay);
-		munmap(fbmem, fbsize); close(fd); return 0;
+		close(fd); return 0;
 	}
 	if (child == 0) {
 		setsid();
@@ -250,13 +239,13 @@ static int draw_hold(const char *asset, int wait_for_daemon, unsigned int delay)
 				sleep(1);
 				waited++;
 			}
-			munmap(fbmem, fbsize); close(fd);
+			close(fd);
 			_exit(0);
 		}
 		for (;;) pause();
 	}
 	if (delay) sleep(delay);
-	munmap(fbmem, fbsize); close(fd);
+	close(fd);
 	return 0;
 }
 
@@ -272,7 +261,7 @@ static int charging(void)
 		}
 		if (load("charging-background.rgb565")) { rc=1; break; }
 		{ int p=read_num(CAPACITY); if (p>=0) battery(p); }
-		flush();
+		if (write_frame(fd)) { perror("write framebuffer"); rc=1; break; }
 		if (key>=0) {
 			pfd.fd=key; pfd.events=POLLIN; pfd.revents=0;
 			if (poll(&pfd,1,1000)>0 && (pfd.revents&POLLIN))
@@ -282,7 +271,7 @@ static int charging(void)
 	}
 done:
 	if (key>=0) close(key);
-	munmap(fbmem,fbsize); close(fd); return rc;
+	close(fd); return rc;
 }
 
 int main(int argc,char **argv)
