@@ -6,7 +6,7 @@ order and full-frame damage handling.
 
 ---
 --- a/Documentation/devicetree/bindings/display/panel/panel-mipi-dbi-spi.yaml
-+++ /tmp/clean1-kernel-proof-20261123/current/Documentation/devicetree/bindings/display/panel/panel-mipi-dbi-spi.yaml	2026-11-23 15:36:37.884860306 +0000
++++ b/Documentation/devicetree/bindings/display/panel/panel-mipi-dbi-spi.yaml
 @@ -75,6 +75,7 @@
            - saef,sftc154b
            - sainsmart18
@@ -16,7 +16,7 @@ order and full-frame damage handling.
  
    reg:
 --- a/drivers/gpu/drm/tiny/panel-mipi-dbi.c
-+++ /tmp/clean1-kernel-proof-20261123/current/drivers/gpu/drm/tiny/panel-mipi-dbi.c	2026-11-23 15:36:57.795913865 +0000
++++ b/drivers/gpu/drm/tiny/panel-mipi-dbi.c
 @@ -11,6 +11,7 @@
  #include <linux/gpio/consumer.h>
  #include <linux/module.h>
@@ -71,4 +71,3 @@ order and full-frame damage handling.
  	if (device_property_present(dev, "write-only"))
  		dbi->read_commands = NULL;
  
-*** End Patch
