@@ -275,8 +275,8 @@ define Device/generic-jz08c-v51
 	DEVICE_PACKAGES := msm89xx-scripts wpad-basic-wolfssl rmtfs uci-usb-gadget \
 		block-mount f2fs-tools tar \
 		msm-firmware-dumper reboot-edl qcom-carrier-autocfg \
-		diag-efs diag-logtool msm89xx-firmware-upgrade luci-app-update-notify kmod-drm-panel-mipi-dbi jz08c-st7735s-firmware
-	DEVICE_PACKAGES += luci-app-battery jz08c-offcharge lcd-status luci-app-lcd-status
+		 diag-efs diag-logtool msm89xx-firmware-upgrade luci-app-update-notify jz08c-offcharge
+	DEVICE_PACKAGES += luci-app-battery luci-app-lcd-status
 	DEVICE_PACKAGES += kmod-sound-msm8916-voice alsa-utils ufi-voice ufi-voice-asterisk
 endef
 TARGET_DEVICES += generic-jz08c-v51
