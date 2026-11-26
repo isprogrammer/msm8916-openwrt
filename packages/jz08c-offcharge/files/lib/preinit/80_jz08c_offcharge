@@ -2,9 +2,6 @@
 jz08c_offcharge_preinit() {
 	cmdline="$(cat /proc/cmdline 2>/dev/null)"
 	charge_mode=0
-	case " $cmdline " in
-		*" androidboot.mode=charger "*) charge_mode=1 ;;
-	esac
 
 	pon_reason=
 	cold_boot=
@@ -14,6 +11,10 @@ jz08c_offcharge_preinit() {
 			lk2nd.cold_boot=*) cold_boot=${arg#*=} ;;
 		esac
 	done
+	pon_args_present=0
+	if [ -n "$pon_reason" ] && [ -n "$cold_boot" ]; then
+		pon_args_present=1
+	fi
 
 	# Old lk2nd images have neither field; preserve the legacy cmdline gate.
 	case "$pon_reason:$cold_boot" in
@@ -26,6 +27,11 @@ jz08c_offcharge_preinit() {
 			fi
 			;;
 	esac
+	if [ "$pon_args_present" -eq 0 ]; then
+		case " $cmdline " in
+			*" androidboot.mode=charger "*) charge_mode=1 ;;
+		esac
+	fi
 
 	# This hook is shipped only by the JZ08C package. Load the panel through
 	# this board's private early module list, leaving shared kmod autoload alone.

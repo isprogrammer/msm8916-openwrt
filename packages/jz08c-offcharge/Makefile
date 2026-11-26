@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=jz08c-offcharge
 PKG_VERSION:=0.2
-PKG_RELEASE:=3
+PKG_RELEASE:=4
 PKGARCH:=all
 include $(INCLUDE_DIR)/package.mk
 
